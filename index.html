@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>McGill Big 3 Workout Timer</title>
+<style>
+:root{
+  --bg:#0f1115;
+  --card:#171a22;
+  --card-2:#1d212b;
+  --line:#2a2f3c;
+  --text:#e8ecf4;
+  --muted:#8a93a6;
+  --accent:#3ec6a0;
+  --danger:#ff5252;
+  --work:#c62828;
+  --rest:#2e7d32;
+  --font:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--font);
+  background:var(--bg);
+  color:var(--text);
+  -webkit-font-smoothing:antialiased;
+}
+button{font-family:var(--font);cursor:pointer}
+input,textarea{font-family:var(--font)}
+
+.screen{display:none;min-height:100%;flex-direction:column}
+.screen.active{display:flex}
+
+#settings-screen{max-width:760px;width:100%;margin:0 auto;padding:24px 18px 60px;gap:20px}
+#settings-screen header h1{font-size:26px;font-weight:800;letter-spacing:-0.02em}
+#settings-screen header p{color:var(--muted);font-size:14px;margin-top:4px;line-height:1.5}
+.settings-header-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.icon-btn{
+  background:var(--card-2);color:var(--text);border:1px solid var(--line);
+  border-radius:10px;width:40px;height:40px;font-size:17px;display:flex;
+  align-items:center;justify-content:center;transition:background .15s;
+}
+.icon-btn:hover{background:#242a37}
+
+.global-row{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+}
+.global-row label{font-size:13px;color:var(--muted)}
+.estimate{font-size:13px;color:var(--muted)}
+.estimate b{color:var(--accent);font-size:16px;letter-spacing:.02em}
+
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+input[type=number],input[type=text],textarea{
+  background:var(--card-2);border:1px solid var(--line);border-radius:9px;
+  color:var(--text);padding:9px 11px;font-size:15px;width:100%;min-width:0;
+}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+.num-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+
+#exercises-list{display:flex;flex-direction:column;gap:14px}
+.card{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;
+  display:flex;flex-direction:column;gap:14px;
+}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card-head input[type=text]{font-size:18px;font-weight:700}
+.card-actions{display:flex;gap:6px;flex-shrink:0}
+.card-actions .icon-btn{width:34px;height:34px;font-size:14px}
+details{border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-size:13px;color:var(--accent);font-weight:600;user-select:none}
+details ul{margin:10px 0 0 2px;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+details li{font-size:13.5px;line-height:1.5;color:var(--text);}
+.per-side-row{display:flex;align-items:center;gap:10px}
+.per-side-row label{font-size:14px;color:var(--text)}
+
+.add-btn-row{display:flex;gap:10px}
+.add-btn,.secondary-btn,.danger-btn{
+  background:var(--card-2);border:1px solid var(--line);color:var(--text);
+  border-radius:12px;padding:12px 16px;font-size:14px;font-weight:600;transition:background .15s;
+}
+.add-btn:hover,.secondary-btn:hover{background:#242a37}
+.danger-btn{color:#ffb3b3;border-color:#5b2a2a}
+.danger-btn:hover{background:#2a1a1a}
+
+#add-form{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:16px;gap:14px;display:none;flex-direction:column}
+#add-form.visible{display:flex}
+#add-form h3{font-size:15px}
+
+.section-label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-top:6px}
+#suggestions-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.suggestion{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;
+  display:flex;flex-direction:column;gap:8px;
+}
+.suggestion .s-name{font-weight:700;font-size:15px}
+.suggestion .s-desc{font-size:13px;color:var(--muted);line-height:1.45}
+.suggestion .s-params{font-size:12px;color:var(--accent)}
+.suggestion .secondary-btn{width:100%;padding:9px;font-size:13px;border-radius:9px}
+
+.start-row{position:sticky;bottom:14px;margin-top:6px}
+.start-btn{
+  width:100%;background:var(--accent);color:#05231b;border:none;border-radius:16px;
+  padding:18px;font-size:18px;font-weight:800;letter-spacing:.02em;box-shadow:0 8px 24px rgba(62,198,160,.25);
+}
+.start-btn:hover{filter:brightness(1.07)}
+.footer-note{text-align:center;font-size:12px;color:var(--muted)}
+
+#workout-screen{
+  height:100dvh;width:100%;position:relative;overflow:hidden;
+  flex-direction:row;align-items:stretch;transition:background .35s ease;
+}
+#workout-screen.phase-work{background:var(--work)}
+#workout-screen.phase-rest{background:var(--rest)}
+#workout-screen.phase-break{background:var(--rest)}
+
+.cues-panel{
+  width:min(300px,28vw);min-width:190px;flex-shrink:0;
+  background:rgba(0,0,0,.32);backdrop-filter:blur(6px);
+  border-right:1px solid rgba(255,255,255,.12);
+  padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 100px;
+  overflow-y:auto;
+}
+.cues-panel.collapsed{width:auto;min-width:0;background:transparent;border:none;padding:calc(env(safe-area-inset-top,0px) + 14px) 8px}
+.cues-panel.collapsed .cues-head{display:block;margin:0}
+.cues-panel.collapsed #cues-title,
+.cues-panel.collapsed ul{display:none}
+.cues-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+#cues-title{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.9)}
+.cues-collapse{
+  background:rgba(255,255,255,.14);border:none;color:#fff;border-radius:8px;
+  width:28px;height:28px;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0;line-height:1;
+}
+.cues-collapse:hover{background:rgba(255,255,255,.24)}
+.cues-panel ul{display:flex;flex-direction:column;gap:8px;padding-left:15px;margin:0}
+.cues-panel li{font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.92)}
+
+.corner{position:absolute;z-index:5;display:flex;align-items:center;gap:8px}
+.corner-top-right{top:calc(env(safe-area-inset-top,0px) + 14px);right:14px}
+.remaining-chip{
+  background:rgba(0,0,0,.35);backdrop-filter:blur(6px);border-radius:999px;
+  padding:8px 14px;font-size:13px;font-weight:700;letter-spacing:.03em;display:flex;align-items:center;gap:6px;
+}
+.remaining-chip span{font-variant-numeric:tabular-nums}
+#workout-screen .icon-btn{background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.25)}
+
+.ws-center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;max-width:90vw;min-width:0;margin:0 auto}
+.phase-label{
+  font-size:clamp(20px,5vw,34px);font-weight:900;letter-spacing:.35em;text-transform:uppercase;
+  padding:6px 18px;border-radius:999px;background:rgba(0,0,0,.25);
+}
+#workout-screen.phase-work .phase-label{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.55}}
+.phase-count{
+  font-size:clamp(72px,22vw,170px);font-weight:900;line-height:1;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;text-shadow:0 4px 30px rgba(0,0,0,.35);
+}
+.ex-name{font-size:clamp(20px,5vw,34px);font-weight:800;min-height:1.3em}
+.side{
+  font-size:clamp(16px,4vw,26px);font-weight:800;letter-spacing:.18em;
+  background:rgba(0,0,0,.25);padding:6px 18px;border-radius:999px;
+}
+.rep-info{font-size:clamp(14px,3.4vw,20px);font-weight:600;color:rgba(255,255,255,.92)}
+.next{font-size:13px;color:rgba(255,255,255,.85);opacity:.9}
+#paused-badge{
+  font-size:clamp(28px,7vw,48px);font-weight:900;letter-spacing:.25em;
+  background:rgba(0,0,0,.4);padding:8px 22px;border-radius:14px;display:none;
+}
+#paused-badge.visible{display:block;animation:blink 1.2s step-start infinite}
+@keyframes blink{50%{opacity:.4}}
+
+.progress-wrap{position:absolute;bottom:0;left:0;right:0;height:10px;background:rgba(0,0,0,.25)}
+#progress{height:100%;background:#fff;transition:width .25s linear}
+.controls{
+  position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);
+  left:0;right:0;display:flex;gap:14px;justify-content:center;padding:0 16px;
+}
+.controls button{
+  background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);color:#fff;
+  border-radius:16px;padding:16px 26px;font-size:16px;font-weight:700;backdrop-filter:blur(6px);
+  min-width:150px;transition:transform .1s,background .15s;
+}
+.controls button:hover{background:rgba(0,0,0,.6)}
+.controls button:active{transform:scale(.97)}
+.controls .mute-mini{min-width:0;width:58px;padding:16px 0}
+
+#complete-screen{align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;min-height:100vh}
+#complete-screen h1{font-size:clamp(28px,6vw,44px);font-weight:900;color:var(--accent)}
+#complete-screen .done-sub{color:var(--muted);font-size:16px}
+#complete-screen .done-time{font-size:clamp(40px,10vw,72px);font-weight:900;font-variant-numeric:tabular-nums}
+#back-menu-btn{margin-top:10px;background:var(--accent);color:#05231b;border:none;border-radius:16px;padding:16px 34px;font-size:16px;font-weight:800}
+#back-menu-btn:hover{filter:brightness(1.07)}
+@media (max-width:480px){
+  #settings-screen{padding:18px 12px 60px}
+  .controls{flex-wrap:wrap}
+  .controls button{min-width:110px;padding:14px 14px;font-size:14px}
+  .controls .mute-mini{width:52px}
+  .remaining-chip{font-size:12px}
+  .cues-panel{width:min(220px,34vw);min-width:0;padding-bottom:90px}
+}
+</style>
+</head>
+<body>
+
+<div id="settings-screen" class="screen active">
+  <header>
+    <div class="settings-header-row">
+      <div>
+        <h1>Workout Timer</h1>
+        <p>McGill Big 3 — curl-up, side bridge, bird dog. Adjust anything below.</p>
+      </div>
+      <button id="mute-settings-btn" class="icon-btn" title="Toggle sound">&#128266;</button>
+    </div>
+  </header>
+
+  <div class="global-row">
+    <div class="field" style="max-width:180px">
+      <label for="global-break">Break between exercises (s)</label>
+      <input id="global-break" type="number" min="0" max="600" value="20">
+    </div>
+    <div class="estimate">Estimated total<br><b id="estimate">--:--</b></div>
+  </div>
+
+  <div id="exercises-list"></div>
+
+  <div class="add-btn-row">
+    <button id="add-btn" class="add-btn">+ Add custom exercise</button>
+    <button id="reset-btn" class="danger-btn">Reset to defaults</button>
+  </div>
+
+  <form id="add-form">
+    <h3>New exercise</h3>
+    <div class="field">
+      <label for="add-name">Name</label>
+      <input id="add-name" type="text" placeholder="e.g. Front Plank">
+    </div>
+    <div class="num-grid">
+      <div class="field">
+        <label for="add-pyramid">Reps per set (comma-sep)</label>
+        <input id="add-pyramid" type="text" value="6,4,2">
+      </div>
+      <div class="field">
+        <label for="add-hold">Hold (s)</label>
+        <input id="add-hold" type="number" min="0" value="10">
+      </div>
+      <div class="field">
+        <label for="add-rest">Rest (s)</label>
+        <input id="add-rest" type="number" min="0" value="6">
+      </div>
+      <div class="field">
+        <label for="add-set-break">Set break (s)</label>
+        <input id="add-set-break" type="number" min="0" value="0">
+      </div>
+    </div>
+    <div class="per-side-row">
+      <input id="add-per-side" type="checkbox">
+      <label for="add-per-side">Per side (left then right)</label>
+    </div>
+    <div class="field">
+      <label for="add-cues">Form cues (one per line, optional)</label>
+      <textarea id="add-cues" rows="3" placeholder="Keep spine neutral&#10;Breathe steadily"></textarea>
+    </div>
+    <div class="add-btn-row">
+      <button type="submit" class="add-btn">Add to workout</button>
+      <button type="button" id="add-cancel" class="secondary-btn">Cancel</button>
+    </div>
+  </form>
+
+  <div class="section-label">Suggested additions &mdash; bodyweight, back-friendly</div>
+  <div id="suggestions-list"></div>
+
+  <div class="footer-note">All exercises are isometric holds. Between reps and side switches you get the &ldquo;rest&rdquo; time; between sets an optional &ldquo;set break&rdquo; (0 by default); between exercises, the break.</div>
+
+  <div class="start-row">
+    <button id="start-btn" class="start-btn">Start Workout</button>
+  </div>
+</div>
+
+<div id="workout-screen" class="screen phase-work">
+  <aside id="cues-panel" class="cues-panel">
+    <div class="cues-head">
+      <div id="cues-title">Form cues</div>
+      <button id="cues-collapse" class="cues-collapse" title="Hide or show form cues">&#171;</button>
+    </div>
+    <ul id="cues-list"></ul>
+  </aside>
+  <div class="corner corner-top-right">
+    <div class="remaining-chip">&#9201; <span id="remaining">--:--</span></div>
+  </div>
+  <div class="ws-center">
+    <div id="phase-label" class="phase-label">HOLD</div>
+    <div id="phase-count" class="phase-count">10</div>
+    <div id="paused-badge">PAUSED</div>
+    <div id="ex-name" class="ex-name"></div>
+    <div id="side" class="side" style="display:none"></div>
+    <div id="rep-info" class="rep-info"></div>
+    <div id="next" class="next"></div>
+  </div>
+  <div class="controls">
+    <button id="pause-btn">&#9208; Pause</button>
+    <button id="mute-workout-btn" class="mute-mini" title="Toggle sound">&#128266;</button>
+    <button id="menu-btn">&#9776; Menu</button>
+  </div>
+  <div class="progress-wrap"><div id="progress"></div></div>
+</div>
+
+<div id="complete-screen" class="screen">
+  <h1>Workout complete!</h1>
+  <div class="done-sub">Total time</div>
+  <div id="total-time" class="done-time">--:--</div>
+  <button id="back-menu-btn">Back to menu</button>
+</div>
+
+<script>
+(function(){
+  const KEY='mcgillTimerSettings';
+
+  const DEFAULT_CUES = {
+    'Curl-up': [
+      'Lie on your back with one knee bent and the foot flat, the other leg straight. Alternate the bent leg between sessions.',
+      'Slide both hands, palms down, under the natural hollow of your lower back — do not flatten your spine into the floor.',
+      'Brace your abdominal wall lightly, then lift your head and shoulders only a few centimetres off the floor as one rigid unit.',
+      'Do not crunch, round your back, or pull on your neck; keep your chin neutral.',
+      'Breathe steadily throughout the hold — never hold your breath.'
+    ],
+    'Side Bridge': [
+      'Lie on your side with your elbow directly under your shoulder and your forearm flat on the floor.',
+      'Beginner: bridge from bent knees. Advanced: bridge from the feet with legs extended.',
+      'Drive your hips up and forward until your body forms one straight line from head to knees or feet.',
+      'Place your top hand across your chest onto your supporting shoulder for stability.',
+      'Keep the spine neutral — no twisting, and do not let the hips sag or rotate.'
+    ],
+    'Bird Dog': [
+      'Start on all fours: hands under shoulders, knees under hips, spine neutral.',
+      'Brace the core and make a fist with the working hand for extra stiffness.',
+      'Extend the opposite arm and leg to horizontal — no higher than shoulder and hip level.',
+      'Keep the hips square to the floor; imagine balancing a glass of water on your lower back.',
+      'Sweep the hand and knee back along the floor between reps to reset without losing stiffness.',
+      'Squeeze the glute of the extended leg and breathe normally.'
+    ]
+  };
+
+  function uid(){
+    return (crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
+  }
+
+  function defaultState(){
+    return {
+      breakBetweenExercises: 20,
+      muted: false,
+      exercises: [
+        { id: uid(), name: 'Curl-up', pyramid: [6,4,2], hold: 10, rest: 6, setBreak: 0, perSide: false, cues: DEFAULT_CUES['Curl-up'] },
+        { id: uid(), name: 'Side Bridge', pyramid: [6,4,2], hold: 10, rest: 6, setBreak: 0, perSide: true, cues: DEFAULT_CUES['Side Bridge'] },
+        { id: uid(), name: 'Bird Dog', pyramid: [6,4,2], hold: 10, rest: 6, setBreak: 0, perSide: true, cues: DEFAULT_CUES['Bird Dog'] }
+      ]
+    };
+  }
+
+  const SUGGESTIONS = [
+    { name: 'Cat-Camel', desc: 'McGill-recommended warm-up: slow, pain-free spine mobility cycles.', pyramid: [8], hold: 4, rest: 6, setBreak: 0, perSide: false,
+      cues: ['Move slowly and only within a pain-free range of motion.', 'Coordinate a breath with each direction.'] },
+    { name: 'Glute Bridge', desc: 'Builds glute strength without loading the spine.', pyramid: [8,6,4], hold: 10, rest: 6, setBreak: 0, perSide: false,
+      cues: ['Drive through the heels with the pelvis neutral.', 'Squeeze the glutes at the top; do not overarch the lower back.'] },
+    { name: 'Dead Bug', desc: 'Contralateral limb control with the lower back braced to the floor.', pyramid: [6,4,2], hold: 10, rest: 6, setBreak: 0, perSide: true,
+      cues: ['Keep the lower back pressed toward the floor.', 'Move slowly; extend the opposite arm and leg, hold, then switch.'] },
+    { name: 'Front Plank (short)', desc: 'McGill-style short isometric holds with a neutral spine.', pyramid: [6,4,2], hold: 10, rest: 6, setBreak: 0, perSide: false,
+      cues: ['Short, perfect holds beat long, sloppy ones.', 'Brace and breathe; hips level, no sagging or piking.'] },
+    { name: 'Clamshell', desc: 'Side-lying glute medius activation with zero spinal load.', pyramid: [8,6,4], hold: 10, rest: 6, setBreak: 0, perSide: true,
+      cues: ['Keep the pelvis stacked and still.', 'Open the top knee without rolling the hips.'] },
+    { name: 'Wall Sit', desc: 'Isometric legs with the back fully supported.', pyramid: [4,3,2], hold: 20, rest: 10, setBreak: 0, perSide: false,
+      cues: ['Shoulders and back flat on the wall, knees around 90 degrees.', 'Breathe steadily throughout the hold.'] }
+  ];
+
+  let state = defaultState();
+
+  function loadState(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if(!raw) return;
+      const s = JSON.parse(raw);
+      if(!s || !Array.isArray(s.exercises) || s.exercises.length === 0) return;
+      state.breakBetweenExercises = Number.isFinite(s.breakBetweenExercises) ? s.breakBetweenExercises : 20;
+      state.muted = !!s.muted;
+      state.exercises = s.exercises.map(ex => ({
+        id: ex.id || uid(),
+        name: ex.name || 'Exercise',
+        pyramid: Array.isArray(ex.pyramid) && ex.pyramid.length ? ex.pyramid.filter(n => n > 0) : [6,4,2],
+        hold: Number.isFinite(ex.hold) ? ex.hold : 10,
+        rest: Number.isFinite(ex.rest) ? ex.rest : 6,
+        setBreak: Number.isFinite(ex.setBreak) ? ex.setBreak : 0,
+        perSide: !!ex.perSide,
+        cues: Array.isArray(ex.cues) ? ex.cues : (DEFAULT_CUES[ex.name] || [])
+      }));
+    }catch(e){}
+  }
+
+  function saveState(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  function parsePyramid(str){
+    return String(str).split(',').map(s => parseFloat(s)).filter(n => Number.isFinite(n) && n > 0).map(Math.round);
+  }
+
+  function formatTime(totalSec){
+    const s = Math.max(0, Math.round(totalSec));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    const mm = String(m).padStart(2, '0');
+    const ss = String(sec).padStart(2, '0');
+    return h > 0 ? h + ':' + mm + ':' + ss : m + ':' + ss;
+  }
+
+  function buildTimeline(st){
+    const segs = [];
+    st.exercises.forEach((ex, exIdx) => {
+      const sides = ex.perSide ? ['LEFT', 'RIGHT'] : [null];
+      ex.pyramid.forEach((level, pIdx) => {
+        sides.forEach(side => {
+          for(let r = 1; r <= level; r++){
+            const isSetEnd = r === level && side === sides[sides.length - 1];
+            const isExerciseEnd = isSetEnd && pIdx === ex.pyramid.length - 1;
+            segs.push({ type: 'work', kind: 'work', ex: ex, side: side, level: level, rep: r, pIdx: pIdx, duration: ex.hold * 1000 });
+            if(!isExerciseEnd) segs.push({ type: 'rest', kind: 'rest', ex: ex, duration: ex.rest * 1000 });
+            if(isSetEnd && pIdx < ex.pyramid.length - 1 && ex.setBreak > 0) segs.push({ type: 'break', kind: 'set', ex: ex, duration: ex.setBreak * 1000 });
+          }
+        });
+      });
+      if(exIdx < st.exercises.length - 1) segs.push({ type: 'break', kind: 'exercise', ex: null, duration: st.breakBetweenExercises * 1000 });
+    });
+    return segs;
+  }
+
+  function totalDuration(segs){
+    return segs.reduce((a, s) => a + s.duration, 0);
+  }
+
+  const engine = {
+    running: false,
+    done: false,
+    pausedElapsed: 0,
+    runBase: 0,
+    segStart: 0,
+    segIndex: 0,
+    timeline: [],
+    total: 0,
+    interval: 0,
+    lastTickSec: null
+  };
+
+  function elapsedMs(){
+    return engine.pausedElapsed + (engine.running ? performance.now() - engine.runBase : 0);
+  }
+
+  const $ = id => document.getElementById(id);
+  const screens = ['settings-screen', 'workout-screen', 'complete-screen'];
+
+  function showScreen(name){
+    screens.forEach(s => $(s).classList.toggle('active', s === name));
+  }
+
+  function segTitle(s){
+    if(s.type === 'work') return s.ex.name + (s.side ? ' \u00b7 ' + s.side : '');
+    if(s.type === 'rest') return 'Rest';
+    return s.kind === 'set' ? 'Set break' : 'Exercise break';
+  }
+
+  function formatUpcoming(seg){
+    if(!seg) return '';
+    if(seg.type === 'work'){
+      const setPart = 'Set ' + (seg.pIdx + 1) + '/' + seg.ex.pyramid.length + ' \u00b7 Rep ' + seg.rep + '/' + seg.level;
+      return seg.side ? seg.side + ' \u00b7 ' + setPart : setPart;
+    }
+    return segTitle(seg);
+  }
+
+  function renderSettings(){
+    const list = $('exercises-list');
+    list.innerHTML = '';
+    state.exercises.forEach((ex, i) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const cues = Array.isArray(ex.cues) && ex.cues.length ? ex.cues : (DEFAULT_CUES[ex.name] || []);
+      card.innerHTML =
+        '<div class="card-head">' +
+          '<input type="text" value="' + esc(ex.name) + '" oninput="updateField(' + i + ',\'name\',this.value)">' +
+          '<div class="card-actions">' +
+            '<button class="icon-btn" title="Move up" onclick="moveExercise(' + i + ',-1)" ' + (i === 0 ? 'disabled' : '') + '>&#8593;</button>' +
+            '<button class="icon-btn" title="Move down" onclick="moveExercise(' + i + ',1)" ' + (i === state.exercises.length - 1 ? 'disabled' : '') + '>&#8595;</button>' +
+            '<button class="icon-btn" title="Remove" onclick="removeExercise(' + i + ')">&times;</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="num-grid">' +
+          '<div class="field"><label>Reps per set</label><input type="text" value="' + ex.pyramid.join(',') + '" oninput="updateField(' + i + ',\'pyramid\',this.value)"></div>' +
+          '<div class="field"><label>Hold (s)</label><input type="number" min="0" value="' + ex.hold + '" oninput="updateField(' + i + ',\'hold\',this.value)"></div>' +
+          '<div class="field"><label>Rest (s)</label><input type="number" min="0" value="' + ex.rest + '" oninput="updateField(' + i + ',\'rest\',this.value)"></div>' +
+          '<div class="field"><label>Set break (s)</label><input type="number" min="0" value="' + ex.setBreak + '" oninput="updateField(' + i + ',\'setBreak\',this.value)"></div>' +
+          '<div class="per-side-row"><input type="checkbox" id="ps-' + i + '" ' + (ex.perSide ? 'checked' : '') + ' onchange="updateField(' + i + ',\'perSide\',this.checked)"><label for="ps-' + i + '">Per side</label></div>' +
+        '</div>' +
+        (cues.length ? '<details><summary>Form cues</summary><ul>' + cues.map(c => '<li>' + esc(c) + '</li>').join('') + '</ul></details>' : '');
+      list.appendChild(card);
+    });
+    updateEstimate();
+  }
+
+  function esc(str){
+    return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+  }
+
+  function renderSuggestions(){
+    const box = $('suggestions-list');
+    box.innerHTML = '';
+    SUGGESTIONS.forEach((s, idx) => {
+      const el = document.createElement('div');
+      el.className = 'suggestion';
+      el.innerHTML =
+        '<div class="s-name">' + esc(s.name) + '</div>' +
+        '<div class="s-desc">' + esc(s.desc) + '</div>' +
+        '<div class="s-params">' + esc(s.pyramid.join(', ')) + ' reps \u00b7 ' + s.hold + 's hold \u00b7 ' + s.rest + 's rest' + (s.setBreak ? ' \u00b7 ' + s.setBreak + 's set break' : '') + (s.perSide ? ' \u00b7 per side' : '') + '</div>' +
+        '<button class="secondary-btn" onclick="addSuggestion(' + idx + ')">Add to workout</button>';
+      box.appendChild(el);
+    });
+  }
+
+  function updateEstimate(){
+    const est = totalDuration(buildTimeline(state)) / 1000;
+    $('estimate').textContent = formatTime(est);
+  }
+
+  function updateField(i, field, value){
+    const ex = state.exercises[i];
+    if(!ex) return;
+    if(field === 'name') ex.name = value;
+    else if(field === 'pyramid'){
+      const p = parsePyramid(value);
+      ex.pyramid = p.length ? p : [1];
+    }
+    else if(field === 'hold') ex.hold = Math.max(0, Number(value) || 0);
+    else if(field === 'rest') ex.rest = Math.max(0, Number(value) || 0);
+    else if(field === 'setBreak') ex.setBreak = Math.max(0, Number(value) || 0);
+    else if(field === 'perSide') ex.perSide = !!value;
+    saveState();
+    updateEstimate();
+  }
+
+  function moveExercise(i, dir){
+    const j = i + dir;
+    if(j < 0 || j >= state.exercises.length) return;
+    const tmp = state.exercises[i];
+    state.exercises[i] = state.exercises[j];
+    state.exercises[j] = tmp;
+    saveState();
+    renderSettings();
+  }
+
+  function removeExercise(i){
+    if(state.exercises.length <= 1){ alert('Keep at least one exercise.'); return; }
+    state.exercises.splice(i, 1);
+    saveState();
+    renderSettings();
+  }
+
+  function addSuggestion(idx){
+    const s = SUGGESTIONS[idx];
+    state.exercises.push({
+      id: uid(), name: s.name, pyramid: s.pyramid.slice(),
+      hold: s.hold, rest: s.rest, setBreak: s.setBreak, perSide: s.perSide, cues: s.cues.slice()
+    });
+    saveState();
+    renderSettings();
+  }
+
+  function addCustomExercise(ev){
+    ev.preventDefault();
+    const name = $('add-name').value.trim();
+    if(!name){ alert('Enter an exercise name.'); return; }
+    const p = parsePyramid($('add-pyramid').value);
+    state.exercises.push({
+      id: uid(), name: name,
+      pyramid: p.length ? p : [6,4,2],
+      hold: Math.max(0, Number($('add-hold').value) || 0),
+      rest: Math.max(0, Number($('add-rest').value) || 0),
+      setBreak: Math.max(0, Number($('add-set-break').value) || 0),
+      perSide: $('add-per-side').checked,
+      cues: $('add-cues').value.split('\n').map(s => s.trim()).filter(Boolean)
+    });
+    saveState();
+    renderSettings();
+    $('add-form').classList.remove('visible');
+    $('add-name').value = '';
+    $('add-pyramid').value = '6,4,2';
+    $('add-hold').value = 10;
+    $('add-rest').value = 6;
+    $('add-set-break').value = 0;
+    $('add-per-side').checked = false;
+    $('add-cues').value = '';
+  }
+
+  function resetDefaults(){
+    if(!confirm('Reset all exercises and timings to the default McGill Big 3 setup?')) return;
+    state = defaultState();
+    saveState();
+    renderSettings();
+    $('global-break').value = state.breakBetweenExercises;
+  }
+
+  function renderMuteButtons(){
+    const icon = state.muted ? '\ud83d\udd07' : '\ud83d\udd0a';
+    $('mute-settings-btn').innerHTML = icon;
+    $('mute-workout-btn').innerHTML = icon;
+  }
+
+  function toggleMute(){
+    state.muted = !state.muted;
+    saveState();
+    renderMuteButtons();
+  }
+
+  function toggleCuesPanel(){
+    const collapsed = $('cues-panel').classList.toggle('collapsed');
+    $('cues-collapse').innerHTML = collapsed ? '\u00bb' : '\u00ab';
+    $('cues-collapse').title = collapsed ? 'Show form cues' : 'Hide form cues';
+  }
+
+  let audioCtx = null;
+
+  function ensureAudio(){
+    try{
+      if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if(audioCtx.state === 'suspended') audioCtx.resume();
+    }catch(e){}
+  }
+
+  function beep(freq, dur, when, gain){
+    if(!audioCtx || state.muted) return;
+    try{
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = freq;
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      const t = audioCtx.currentTime + (when || 0);
+      g.gain.setValueAtTime(gain || 0.25, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }catch(e){}
+  }
+
+  function playPhaseSound(seg){
+    if(seg.type === 'work') beep(880, 0.18, 0, 0.3);
+    else if(seg.type === 'rest') beep(330, 0.15, 0, 0.22);
+    else beep(440, 0.15, 0, 0.22);
+  }
+
+  function playCompleteJingle(){
+    beep(660, 0.15, 0, 0.3);
+    beep(880, 0.15, 0.18, 0.3);
+    beep(1100, 0.3, 0.36, 0.3);
+  }
+
+  function vibrate(pattern){
+    try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
+  }
+
+  let wakeLock = null;
+
+  function requestWakeLock(){
+    try{
+      if('wakeLock' in navigator && !wakeLock){
+        navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {});
+      }
+    }catch(e){}
+  }
+
+  function releaseWakeLock(){
+    try{ if(wakeLock){ wakeLock.release(); wakeLock = null; } }catch(e){}
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible' && engine.running && !engine.done){
+      wakeLock = null;
+      requestWakeLock();
+    }
+  });
+
+  function enterSegment(isFirst){
+    const seg = engine.timeline[engine.segIndex];
+    engine.lastTickSec = null;
+    updateCues(seg, engine.timeline[engine.segIndex + 1]);
+    if(!isFirst){
+      playPhaseSound(seg);
+      if(seg.type === 'work') vibrate(100);
+      else if(seg.type === 'rest') vibrate(40);
+      else vibrate([50, 60, 50]);
+    }
+  }
+
+  function startWorkout(){
+    const timeline = buildTimeline(state);
+    if(!timeline.length){ alert('Add at least one exercise with a rep count before starting.'); return; }
+    if(new URLSearchParams(location.search).has('debug')){
+      console.table(timeline.map(s => ({ phase: s.type, exercise: s.ex ? s.ex.name : '', side: s.side || '', dur: Math.round(s.duration / 1000) })));
+    }
+    engine.timeline = timeline;
+    engine.total = totalDuration(timeline);
+    engine.pausedElapsed = 0;
+    engine.segStart = 0;
+    engine.segIndex = 0;
+    engine.done = false;
+    engine.running = true;
+    engine.runBase = performance.now();
+    ensureAudio();
+    requestWakeLock();
+    showScreen('workout-screen');
+    enterSegment(true);
+    tick();
+    engine.interval = setInterval(tick, 200);
+  }
+
+  function tick(){
+    const e = elapsedMs();
+    let crossed = false;
+    while(engine.segIndex < engine.timeline.length && e >= engine.segStart + engine.timeline[engine.segIndex].duration){
+      engine.segStart += engine.timeline[engine.segIndex].duration;
+      engine.segIndex++;
+      crossed = true;
+    }
+    if(crossed && engine.segIndex < engine.timeline.length) enterSegment(false);
+    if(engine.segIndex >= engine.timeline.length){ complete(); return; }
+    renderWorkout();
+  }
+
+  function updateCues(seg, nextSeg){
+    const ex = seg.ex || (nextSeg ? nextSeg.ex : null);
+    if(!ex){
+      $('cues-title').textContent = 'Form cues';
+      $('cues-list').innerHTML = '';
+      return;
+    }
+    const cues = (Array.isArray(ex.cues) && ex.cues.length) ? ex.cues : (DEFAULT_CUES[ex.name] || []);
+    $('cues-title').textContent = 'Form cues \u2014 ' + ex.name;
+    $('cues-list').innerHTML = cues.length ? cues.map(c => '<li>' + esc(c) + '</li>').join('') : '<li>No form cues saved for this exercise.</li>';
+  }
+
+  function renderWorkout(){
+    const seg = engine.timeline[engine.segIndex];
+    if(!seg) return;
+    const screen = $('workout-screen');
+    screen.classList.remove('phase-work', 'phase-rest', 'phase-break');
+    screen.classList.add(seg.type === 'work' ? 'phase-work' : (seg.type === 'rest' ? 'phase-rest' : 'phase-break'));
+
+    const e = elapsedMs();
+    const remMs = seg.duration - (e - engine.segStart);
+    const secs = Math.max(0, Math.ceil(remMs / 1000));
+
+    const label = seg.type === 'work' ? 'HOLD' : (seg.type === 'rest' ? 'REST' : (seg.kind === 'set' ? 'SET BREAK' : 'EXERCISE BREAK'));
+    $('phase-label').textContent = label;
+    $('phase-count').textContent = secs;
+
+    $('ex-name').textContent = seg.ex ? seg.ex.name : '';
+    if(seg.side){
+      $('side').textContent = seg.side;
+      $('side').style.display = 'inline-block';
+    }else{
+      $('side').style.display = 'none';
+    }
+
+    const nextSeg = engine.timeline[engine.segIndex + 1];
+    if(seg.type === 'work'){
+      $('rep-info').textContent = 'Set ' + (seg.pIdx + 1) + '/' + seg.ex.pyramid.length + ' \u00b7 Rep ' + seg.rep + '/' + seg.level;
+    }else if(seg.type === 'rest'){
+      $('rep-info').textContent = 'Next: ' + formatUpcoming(nextSeg);
+    }else if(seg.kind === 'set'){
+      $('rep-info').textContent = 'Set break \u00b7 Next: ' + formatUpcoming(nextSeg);
+    }else{
+      $('rep-info').textContent = 'Next: ' + (nextSeg ? nextSeg.ex.name : '');
+    }
+
+    $('next').textContent = nextSeg ? 'Next: ' + segTitle(nextSeg) + ' \u00b7 ' + Math.round(nextSeg.duration / 1000) + 's' : '';
+
+    const pct = engine.total > 0 ? Math.min(100, e / engine.total * 100) : 0;
+    $('progress').style.width = pct + '%';
+
+    if(seg.type !== 'work' && secs >= 1 && secs <= 3 && engine.lastTickSec !== secs){
+      engine.lastTickSec = secs;
+      beep(700, 0.08);
+      vibrate(30);
+    }
+
+    $('remaining').textContent = formatTime((engine.total - e) / 1000);
+    $('paused-badge').classList.toggle('visible', !engine.running && !engine.done);
+    $('pause-btn').innerHTML = engine.running ? '\u23f8 Pause' : '\u25b6 Resume';
+    $('pause-btn').disabled = engine.done;
+  }
+
+  function complete(){
+    engine.done = true;
+    engine.running = false;
+    clearInterval(engine.interval);
+    releaseWakeLock();
+    playCompleteJingle();
+    vibrate([120, 90, 120, 90, 120]);
+    $('total-time').textContent = formatTime(engine.total / 1000);
+    showScreen('complete-screen');
+  }
+
+  function pause(){
+    if(!engine.running || engine.done) return;
+    engine.running = false;
+    engine.pausedElapsed += performance.now() - engine.runBase;
+    clearInterval(engine.interval);
+    renderWorkout();
+  }
+
+  function resume(){
+    if(engine.running || engine.done) return;
+    engine.running = true;
+    engine.runBase = performance.now();
+    engine.interval = setInterval(tick, 200);
+    renderWorkout();
+  }
+
+  function togglePause(){
+    if(engine.running) pause();
+    else resume();
+  }
+
+  function exitToMenu(){
+    if(!confirm('Exit the workout? Progress will be lost.')) return;
+    engine.done = true;
+    engine.running = false;
+    clearInterval(engine.interval);
+    releaseWakeLock();
+    $('global-break').value = state.breakBetweenExercises;
+    renderSettings();
+    showScreen('settings-screen');
+  }
+
+  function init(){
+    loadState();
+    $('global-break').value = state.breakBetweenExercises;
+    $('global-break').addEventListener('input', e => {
+      state.breakBetweenExercises = Math.max(0, Number(e.target.value) || 0);
+      saveState();
+      updateEstimate();
+    });
+
+    $('start-btn').addEventListener('click', startWorkout);
+    $('add-btn').addEventListener('click', () => $('add-form').classList.add('visible'));
+    $('add-cancel').addEventListener('click', () => $('add-form').classList.remove('visible'));
+    $('add-form').addEventListener('submit', addCustomExercise);
+    $('reset-btn').addEventListener('click', resetDefaults);
+    $('pause-btn').addEventListener('click', togglePause);
+    $('menu-btn').addEventListener('click', exitToMenu);
+    $('cues-collapse').addEventListener('click', toggleCuesPanel);
+    $('back-menu-btn').addEventListener('click', () => {
+      renderSettings();
+      showScreen('settings-screen');
+    });
+    $('mute-settings-btn').addEventListener('click', toggleMute);
+    $('mute-workout-btn').addEventListener('click', toggleMute);
+
+    document.addEventListener('keydown', e => {
+      if($('workout-screen').classList.contains('active') && e.code === 'Space'){
+        e.preventDefault();
+        togglePause();
+      }
+    });
+
+    renderMuteButtons();
+    renderSuggestions();
+    renderSettings();
+  }
+
+  window.updateField = updateField;
+  window.moveExercise = moveExercise;
+  window.removeExercise = removeExercise;
+  window.addSuggestion = addSuggestion;
+
+  init();
+})();
+</script>
+</body>
+</html>
